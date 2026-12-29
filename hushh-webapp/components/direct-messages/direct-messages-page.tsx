@@ -2163,63 +2163,79 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
     },
     [isFilteredInbox, refreshFilteredInbox, user, userId],
   );
+  const alertPrefQueueRef = useRef<Map<string, Promise<void>>>(new Map());
   const updateChatAlertPreference = useCallback(
-    async (
+    (
       conversation: DirectMessageConversation,
       change: { favorite?: boolean; muted?: boolean },
     ) => {
-      if (!user || !userId || ownerRef.current !== userId) return;
-      const previousFavorite = Boolean(conversation.favorite);
-      const previousMuted = Boolean(conversation.muted);
+      if (!user || !userId || ownerRef.current !== userId) return Promise.resolve();
+      const conversationId = conversation.id;
+      const isMutedChange = typeof change.muted === "boolean";
+      const previousValue = isMutedChange ? Boolean(conversation.muted) : Boolean(conversation.favorite);
       const applyPatch = (patch: { favorite?: boolean; muted?: boolean }) => {
         setInbox((current) =>
           current && current.ownerId === userId
             ? {
                 ...current,
                 items: current.items.map((item) =>
-                  item.id === conversation.id ? { ...item, ...patch } : item,
+                  item.id === conversationId ? { ...item, ...patch } : item,
                 ),
               }
             : current,
         );
         setThread((current) =>
-          current.conversation?.id === conversation.id
+          current.conversation?.id === conversationId
             ? { ...current, conversation: { ...current.conversation, ...patch } }
             : current,
         );
       };
-      applyPatch(change);
-      try {
-        const idToken = await user.getIdToken();
-        if (ownerRef.current !== userId) return;
-        const saved =
-          typeof change.muted === "boolean"
-            ? await DirectMessagePreferencesService.setMuted({
-                idToken,
-                conversationId: conversation.id,
-                muted: change.muted,
-                isCurrent: () => ownerRef.current === userId,
-              })
-            : await DirectMessagePreferencesService.setFavorite({
-                idToken,
-                conversationId: conversation.id,
-                favorite: Boolean(change.favorite),
-                isCurrent: () => ownerRef.current === userId,
-              });
-        if (ownerRef.current !== userId) return;
-        applyPatch({
-          ...(typeof saved.muted === "boolean" ? { muted: saved.muted } : {}),
-          ...(typeof saved.favorite === "boolean" ? { favorite: saved.favorite } : {}),
+      applyPatch(isMutedChange ? { muted: change.muted } : { favorite: Boolean(change.favorite) });
+
+      const previous = alertPrefQueueRef.current.get(conversationId) ?? Promise.resolve();
+      const next = previous
+        .catch(() => undefined)
+        .then(async () => {
+          if (ownerRef.current !== userId) return;
+          try {
+            const idToken = await user.getIdToken();
+            if (ownerRef.current !== userId) return;
+            const saved = isMutedChange
+              ? await DirectMessagePreferencesService.setMuted({
+                  idToken,
+                  conversationId,
+                  muted: Boolean(change.muted),
+                  isCurrent: () => ownerRef.current === userId,
+                })
+              : await DirectMessagePreferencesService.setFavorite({
+                  idToken,
+                  conversationId,
+                  favorite: Boolean(change.favorite),
+                  isCurrent: () => ownerRef.current === userId,
+                });
+            if (ownerRef.current !== userId) return;
+            applyPatch(
+              isMutedChange
+                ? (typeof saved.muted === "boolean" ? { muted: saved.muted } : {})
+                : (typeof saved.favorite === "boolean" ? { favorite: saved.favorite } : {}),
+            );
+            if (isFilteredInbox) void refreshFilteredInbox();
+            CacheSyncService.onDirectMessagesMutated(userId);
+          } catch (error) {
+            if (ownerRef.current !== userId) return;
+            applyPatch(isMutedChange ? { muted: previousValue } : { favorite: previousValue });
+            morphyToast.error(
+              error instanceof Error ? error.message : "Could not update chat setting.",
+            );
+          }
+        })
+        .finally(() => {
+          if (alertPrefQueueRef.current.get(conversationId) === next) {
+            alertPrefQueueRef.current.delete(conversationId);
+          }
         });
-        if (isFilteredInbox) void refreshFilteredInbox();
-        CacheSyncService.onDirectMessagesMutated(userId);
-      } catch (error) {
-        if (ownerRef.current !== userId) return;
-        applyPatch({ favorite: previousFavorite, muted: previousMuted });
-        morphyToast.error(
-          error instanceof Error ? error.message : "Could not update chat setting.",
-        );
-      }
+      alertPrefQueueRef.current.set(conversationId, next);
+      return next;
     },
     [isFilteredInbox, refreshFilteredInbox, user, userId],
   );
@@ -4894,7 +4910,7 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                         </p>
                       );
                     }
-                    return items.slice(0, 20).map((msg) => (
+                    return items.map((msg) => (
                       <button
                         key={msg.id}
                         type="button"

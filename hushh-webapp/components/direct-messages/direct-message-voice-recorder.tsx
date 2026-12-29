@@ -38,19 +38,6 @@ export function DirectMessageVoiceRecorder({ disabled, onRecorded, onRecordingCh
 }) {
   const [phase, setPhase] = useState<"idle" | "starting" | "recording" | "pausing" | "paused" | "finishing">("idle");
   const [elapsed, setElapsed] = useState(0);
-  const [liveBars, setLiveBars] = useState<number[]>(INITIAL_WAVEFORM_BARS);
-
-  useEffect(() => {
-    if (phase === "idle") {
-      setLiveBars(INITIAL_WAVEFORM_BARS);
-      return;
-    }
-    if (phase !== "recording") return;
-    const timer = window.setInterval(() => {
-      setLiveBars((prev) => [...prev.slice(1), Number((0.22 + Math.random() * 0.75).toFixed(2))]);
-    }, 180);
-    return () => window.clearInterval(timer);
-  }, [phase]);
   const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
   const onPermissionNoticeRef = useRef(onPermissionNotice);
   onPermissionNoticeRef.current = onPermissionNotice;
@@ -326,7 +313,7 @@ export function DirectMessageVoiceRecorder({ disabled, onRecorded, onRecordingCh
         )}
       </span>
       <div className={styles.recordingLiveWaveform} aria-hidden="true">
-        {liveBars.map((bar, idx) => (
+        {INITIAL_WAVEFORM_BARS.map((bar, idx) => (
           <span
             key={idx}
             className={styles.recordingLiveBar}

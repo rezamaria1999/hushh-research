@@ -3835,4 +3835,37 @@ describe("DirectMessagesPage", () => {
     expect(within(failGroup).getByText("3")).toBeVisible();
   });
 
+  it("keeps Favorite enabled in Contact info when a preceding Mute save fails", async () => {
+    let rejectMute!: (reason?: unknown) => void;
+    mocks.setChatMuted.mockImplementationOnce(
+      () => new Promise((_, reject) => { rejectMute = reject; }),
+    );
+    mocks.setChatFavorite.mockResolvedValueOnce({ muted: false, favorite: true });
+
+    renderConnectionThread();
+    const composer = await screen.findByRole("textbox", { name: "Message Ankit Kumar Singh" });
+    await waitFor(() => expect(composer).toBeEnabled());
+
+    const threadHeader = screen.getByRole("button", { name: "Search messages", exact: true }).closest("header") as HTMLElement;
+    fireEvent.keyDown(within(threadHeader).getByRole("button", { name: "Chat options" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Contact info" }));
+    const drawer = await screen.findByRole("complementary", { name: "Contact info" });
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Mute" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Favorite" }));
+
+    await waitFor(() => expect(mocks.setChatMuted).toHaveBeenCalledOnce());
+    expect(mocks.setChatFavorite).not.toHaveBeenCalled();
+
+    await act(async () => {
+      rejectMute(new Error("Mute failed"));
+    });
+
+    await waitFor(() => expect(mocks.setChatFavorite).toHaveBeenCalledOnce());
+    await waitFor(() => {
+      expect(within(drawer).getByRole("button", { name: "Mute" })).not.toHaveAttribute("data-active");
+      expect(within(drawer).getByRole("button", { name: "Favorited" })).toHaveAttribute("data-active", "true");
+    });
+  });
+
 });
