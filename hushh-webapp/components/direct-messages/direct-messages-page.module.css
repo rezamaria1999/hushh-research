@@ -2344,12 +2344,72 @@ article[data-message-role] .messageActions .messageActionButton {
 }
 .contactInfoPill[data-active="true"] {
   border-color: transparent;
-  background: var(--chat-blue-tint);
+  background: var(--chat-accent, #007aff);
+  color: #ffffff;
+}
+.contactInfoHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.contactInfoSectionButton {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--chat-line);
+  border-radius: 14px;
+  background: var(--chat-surface);
+  color: var(--chat-text);
+  font-size: var(--one-type-body-size);
+  font-weight: 500;
+}
+.contactInfoSectionButton:hover,
+.contactInfoSectionButton:focus-visible {
+  background: var(--chat-surface-2);
+}
+.contactInfoSectionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--chat-text);
+}
+.contactInfoSectionLabel svg {
   color: var(--chat-accent);
+}
+.contactInfoSectionMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--chat-muted);
+  font-size: var(--one-type-caption-size);
+  font-variant-numeric: tabular-nums;
+}
+.contactInfoUnderlineTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--chat-line);
+}
+.contactInfoUnderlineTab {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--chat-muted);
+  font-size: var(--one-type-caption-size);
+  font-weight: 600;
+}
+.contactInfoUnderlineTab[data-active="true"] {
+  border-bottom-color: var(--chat-accent, #007aff);
+  color: var(--chat-accent-ink, var(--chat-accent));
 }
 .contactInfoTabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 3px;
   border-radius: 999px;
   background: var(--chat-surface-2);

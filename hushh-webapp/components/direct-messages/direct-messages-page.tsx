@@ -128,6 +128,7 @@ import {
   MessageCircle,
   Mic,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   MoreVertical,
   Pencil,
@@ -785,11 +786,14 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
   const [contactInfoOpen, setContactInfoOpen] = useState(false);
   const [contactInfoPresent, setContactInfoPresent] = useState(false);
   const [contactInfoVisible, setContactInfoVisible] = useState(false);
-  const [contactInfoTab, setContactInfoTab] = useState<"media" | "cards" | "starred">("media");
+  const [contactInfoSubView, setContactInfoSubView] = useState<"main" | "media">("main");
+  const [contactInfoMediaTab, setContactInfoMediaTab] = useState<"media" | "docs" | "links">("media");
+  const [contactInfoTab, setContactInfoTab] = useState<"cards" | "starred">("cards");
   useEffect(() => {
     setContactInfoOpen(false);
     setContactInfoPresent(false);
     setContactInfoVisible(false);
+    setContactInfoSubView("main");
   }, [activeConversationId, lane]);
   useEffect(() => {
     if (contactInfoOpen) {
@@ -2305,6 +2309,10 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
     return true;
   });
   useBackLayer(ROUTES.ONE_MESSAGES, lane === "people" && hasRouteSelection && contactInfoOpen ? 2 : 0, () => {
+    if (contactInfoSubView === "media") {
+      setContactInfoSubView("main");
+      return true;
+    }
     setContactInfoOpen(false);
     return true;
   });
@@ -4756,16 +4764,102 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
             }}
           >
             <header className={styles.contactInfoHeader}>
-              <h2>Contact info</h2>
+              {contactInfoSubView === "media" ? (
+                <div className={styles.contactInfoHeaderLeft}>
+                  <button
+                    type="button"
+                    className={styles.contactInfoClose}
+                    aria-label="Back to contact info"
+                    onClick={() => setContactInfoSubView("main")}
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <h2>Media, links and docs</h2>
+                </div>
+              ) : (
+                <h2>Contact info</h2>
+              )}
               <button
                 type="button"
                 className={styles.contactInfoClose}
                 aria-label="Close contact info"
-                onClick={() => setContactInfoOpen(false)}
+                onClick={() => {
+                  setContactInfoSubView("main");
+                  setContactInfoOpen(false);
+                }}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </header>
+            {contactInfoSubView === "media" ? (
+              <div className={styles.contactInfoBody}>
+                <div className={styles.contactInfoUnderlineTabs} role="tablist" aria-label="Media, docs and links">
+                  {(["media", "docs", "links"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={contactInfoMediaTab === tab}
+                      className={styles.contactInfoUnderlineTab}
+                      data-active={contactInfoMediaTab === tab || undefined}
+                      onClick={() => setContactInfoMediaTab(tab)}
+                    >
+                      {tab === "media" ? "Media" : tab === "docs" ? "Docs" : "Links"}
+                    </button>
+                  ))}
+                </div>
+                <div className={styles.contactInfoList}>
+                  {(() => {
+                    const items = admittedMessages.filter((msg) => {
+                      if (msg.deletedForEveryoneAt) return false;
+                      if (contactInfoMediaTab === "media") {
+                        return msg.attachment?.kind === "photo" || msg.attachment?.kind === "video";
+                      }
+                      if (contactInfoMediaTab === "docs") {
+                        return Boolean(msg.attachment) && msg.attachment?.kind !== "photo" && msg.attachment?.kind !== "video";
+                      }
+                      const text = directMessagePlainText(msg.content) ?? "";
+                      return /https?:\/\/\S+/i.test(text);
+                    });
+                    if (items.length === 0) {
+                      return (
+                        <p className={styles.contactInfoEmpty}>
+                          {contactInfoMediaTab === "media"
+                            ? "No shared media yet."
+                            : contactInfoMediaTab === "docs"
+                              ? "No shared documents yet."
+                              : "No shared links yet."}
+                        </p>
+                      );
+                    }
+                    return items.slice(0, 20).map((msg) => (
+                      <button
+                        key={msg.id}
+                        type="button"
+                        className={styles.contactInfoItem}
+                        onClick={() => {
+                          if (contactInfoMediaTab === "media" && msg.attachment?.kind === "photo") {
+                            setMediaGalleryDirectItem({ messageId: msg.id, previewUrl: null });
+                            setMediaGalleryTab("media");
+                            setMediaGalleryOpen(true);
+                            return;
+                          }
+                          if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+                            setContactInfoOpen(false);
+                          }
+                          void jumpToOriginal(msg.id);
+                        }}
+                      >
+                        <span className={styles.contactInfoItemLabel}>
+                          {msg.attachment?.name || directMessagePlainText(msg.content) || "Shared item"}
+                        </span>
+                        <time dateTime={msg.createdAt}>{formatMessageTime(msg.createdAt)}</time>
+                      </button>
+                    ));
+                  })()}
+                </div>
+              </div>
+            ) : (
             <div className={styles.contactInfoBody}>
               <div className={styles.contactInfoIdentity}>
                 <ConnectionPersonAvatar
@@ -4792,28 +4886,62 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                   <button
                     type="button"
                     className={styles.contactInfoPill}
-                    data-active={Boolean(thread.conversation.archivedAt) || undefined}
-                    onClick={() => void updateChatPreference(thread.conversation!, { archived: !thread.conversation!.archivedAt })}
+                    data-active={Boolean(thread.conversation.favorite) || undefined}
+                    onClick={() => void updateChatPreference(thread.conversation!, { favorite: !thread.conversation!.favorite })}
                   >
-                    <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{thread.conversation.archivedAt ? "Archived" : "Archive"}</span>
+                    <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{thread.conversation.favorite ? "Favorited" : "Favorite"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.contactInfoPill}
+                    data-active={Boolean(thread.conversation.muted) || undefined}
+                    onClick={() => void updateChatPreference(thread.conversation!, { muted: !thread.conversation!.muted })}
+                  >
+                    <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{thread.conversation.muted ? "Muted" : "Mute"}</span>
                   </button>
                   <button
                     type="button"
                     className={styles.contactInfoPill}
                     onClick={() => {
-                      setMediaGalleryDirectItem(null);
-                      setMediaGalleryTab("media");
-                      setMediaGalleryOpen(true);
+                      if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+                        setContactInfoOpen(false);
+                      }
+                      setMessageSearchOpen(true);
                     }}
                   >
-                    <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Gallery</span>
+                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Search</span>
                   </button>
                 </div>
               ) : null}
+              <button
+                type="button"
+                className={styles.contactInfoSectionButton}
+                onClick={() => {
+                  setContactInfoMediaTab("media");
+                  setContactInfoSubView("media");
+                }}
+              >
+                <span className={styles.contactInfoSectionLabel}>
+                  <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                  <span>Media, links and docs</span>
+                </span>
+                <span className={styles.contactInfoSectionMeta}>
+                  <span>
+                    {admittedMessages.filter((msg) => {
+                      if (msg.deletedForEveryoneAt) return false;
+                      if (msg.attachment) return true;
+                      const text = directMessagePlainText(msg.content) ?? "";
+                      return /https?:\/\/\S+/i.test(text);
+                    }).length}
+                  </span>
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </button>
               <div className={styles.contactInfoTabs} role="tablist" aria-label="Shared items">
-                {(["media", "cards", "starred"] as const).map((tab) => (
+                {(["cards", "starred"] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -4823,7 +4951,7 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                     data-active={contactInfoTab === tab || undefined}
                     onClick={() => setContactInfoTab(tab)}
                   >
-                    {tab === "media" ? "Media" : tab === "cards" ? "Cards" : "Starred"}
+                    {tab === "cards" ? "Cards" : "Starred"}
                   </button>
                 ))}
               </div>
@@ -4831,18 +4959,15 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                 {(() => {
                   const items = admittedMessages.filter((msg) => {
                     if (msg.deletedForEveryoneAt) return false;
-                    if (contactInfoTab === "media") return Boolean(msg.attachment);
                     if (contactInfoTab === "cards") return directMessagePlainText(msg.content) === null;
                     return starredMessageSet.has(msg.id);
                   });
                   if (items.length === 0) {
                     return (
                       <p className={styles.contactInfoEmpty}>
-                        {contactInfoTab === "media"
-                          ? "No shared media yet."
-                          : contactInfoTab === "cards"
-                            ? "No shared cards yet."
-                            : "No starred messages yet."}
+                        {contactInfoTab === "cards"
+                          ? "No shared cards yet."
+                          : "No starred messages yet."}
                       </p>
                     );
                   }
@@ -4852,12 +4977,6 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                       type="button"
                       className={styles.contactInfoItem}
                       onClick={() => {
-                        if (contactInfoTab === "media" && msg.attachment?.kind === "photo") {
-                          setMediaGalleryDirectItem({ messageId: msg.id, previewUrl: null });
-                          setMediaGalleryTab("media");
-                          setMediaGalleryOpen(true);
-                          return;
-                        }
                         if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
                           setContactInfoOpen(false);
                         }
@@ -4888,6 +5007,7 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                 </div>
               ) : null}
             </div>
+            )}
           </aside>
         ) : null}
         <CircleMessagesPane active={lane === "circles"} theme={isDark ? "dark" : "light"}
