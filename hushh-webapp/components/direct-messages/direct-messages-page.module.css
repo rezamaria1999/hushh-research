@@ -2659,21 +2659,44 @@ article[data-message-role] .messageActions .messageActionButton {
   width: 100%;
   min-width: 0;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
   padding: 2px 4px;
+}
+.recordingCenter {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
 }
 .recordingStatus {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-inline-end: auto;
+  flex-shrink: 0;
   font-size: var(--one-type-body-size);
   white-space: nowrap;
 }
+.recordingLiveWaveform {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+}
+.recordingLiveBar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chat-accent, #007aff) 70%, transparent);
+  transition: height 150ms ease;
+}
 .recordingDot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--app-destructive, #ff3b30);
@@ -2681,7 +2704,7 @@ article[data-message-role] .messageActions .messageActionButton {
 }
 .recordingDot[data-paused="true"] {
   animation: none;
-  opacity: 0.45;
+  opacity: 0.4;
 }
 @keyframes dmRecordingPulse {
   0%, 100% { opacity: 1; }
@@ -2689,45 +2712,38 @@ article[data-message-role] .messageActions .messageActionButton {
 }
 @media (prefers-reduced-motion: reduce) {
   .recordingDot { animation: none; }
+  .recordingLiveBar { transition: none; }
 }
 .recordingStatusLabel {
   color: var(--chat-text);
-  font-weight: 600;
+  font-weight: 500;
 }
 .recordingTimer {
-  color: var(--chat-muted);
+  color: var(--chat-text);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .recordingDiscardButton {
   display: inline-flex;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 0 10px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--chat-muted);
-  font-size: var(--one-type-body-size);
-  font-weight: 500;
+  color: var(--app-destructive, #ff3b30);
 }
 .recordingDiscardButton:hover,
 .recordingDiscardButton:focus-visible {
-  color: var(--chat-text);
   background: var(--chat-surface-2);
 }
-.recordingSendPill {
-  width: auto !important;
-  min-width: auto !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  padding: 0 14px;
-  gap: 6px;
-  border-radius: 999px;
-  font-size: var(--one-type-body-size);
-  font-weight: 600;
+.recordingDiscardIcon { width: 18px; height: 18px; }
+.recordingPauseButton {
+  border: 1px solid var(--chat-line);
+  color: var(--app-destructive, #ff3b30);
 }
-.recordingDiscardIcon { width: 14px; height: 14px; }
 .recordingPauseButton:hover:not(:focus-visible) { outline: none; }
 .recordingStopIcon { width: 14px; height: 14px; }
 .recordingSendIcon { width: 20px; height: 20px; transform: rotate(180deg); }
