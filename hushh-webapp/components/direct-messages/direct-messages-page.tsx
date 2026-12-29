@@ -155,6 +155,7 @@ import {
 } from "@/components/icons";
 import { useAuth } from "@/hooks/use-auth";
 import { DirectMessagesResourceService, type DirectMessageSelection } from "@/lib/services/direct-messages-resource-service";
+import { DirectMessagePreferencesService } from "@/lib/services/direct-message-preferences-service";
 import {
   dispatchDirectMessagesUpdated,
   subscribeToDirectMessagesUpdated,
@@ -2162,6 +2163,67 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
     },
     [isFilteredInbox, refreshFilteredInbox, user, userId],
   );
+  const updateChatAlertPreference = useCallback(
+    async (
+      conversation: DirectMessageConversation,
+      change: { favorite?: boolean; muted?: boolean },
+    ) => {
+      if (!user || !userId || ownerRef.current !== userId) return;
+      const previousFavorite = Boolean(conversation.favorite);
+      const previousMuted = Boolean(conversation.muted);
+      const applyPatch = (patch: { favorite?: boolean; muted?: boolean }) => {
+        setInbox((current) =>
+          current && current.ownerId === userId
+            ? {
+                ...current,
+                items: current.items.map((item) =>
+                  item.id === conversation.id ? { ...item, ...patch } : item,
+                ),
+              }
+            : current,
+        );
+        setThread((current) =>
+          current.conversation?.id === conversation.id
+            ? { ...current, conversation: { ...current.conversation, ...patch } }
+            : current,
+        );
+      };
+      applyPatch(change);
+      try {
+        const idToken = await user.getIdToken();
+        if (ownerRef.current !== userId) return;
+        const saved =
+          typeof change.muted === "boolean"
+            ? await DirectMessagePreferencesService.setMuted({
+                idToken,
+                conversationId: conversation.id,
+                muted: change.muted,
+                isCurrent: () => ownerRef.current === userId,
+              })
+            : await DirectMessagePreferencesService.setFavorite({
+                idToken,
+                conversationId: conversation.id,
+                favorite: Boolean(change.favorite),
+                isCurrent: () => ownerRef.current === userId,
+              });
+        if (ownerRef.current !== userId) return;
+        applyPatch({
+          ...(typeof saved.muted === "boolean" ? { muted: saved.muted } : {}),
+          ...(typeof saved.favorite === "boolean" ? { favorite: saved.favorite } : {}),
+        });
+        if (isFilteredInbox) void refreshFilteredInbox();
+        CacheSyncService.onDirectMessagesMutated(userId);
+      } catch (error) {
+        if (ownerRef.current !== userId) return;
+        applyPatch({ favorite: previousFavorite, muted: previousMuted });
+        morphyToast.error(
+          error instanceof Error ? error.message : "Could not update chat setting.",
+        );
+      }
+    },
+    [isFilteredInbox, refreshFilteredInbox, user, userId],
+  );
+
   const chatPeople = useMemo(
     () =>
       new Set(
@@ -4887,7 +4949,7 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                     type="button"
                     className={styles.contactInfoPill}
                     data-active={Boolean(thread.conversation.favorite) || undefined}
-                    onClick={() => void updateChatPreference(thread.conversation!, { favorite: !thread.conversation!.favorite })}
+                    onClick={() => void updateChatAlertPreference(thread.conversation!, { favorite: !thread.conversation!.favorite })}
                   >
                     <Star className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{thread.conversation.favorite ? "Favorited" : "Favorite"}</span>
@@ -4896,7 +4958,7 @@ export function DirectMessagesPage({ selection, resolvingSelection = false, rest
                     type="button"
                     className={styles.contactInfoPill}
                     data-active={Boolean(thread.conversation.muted) || undefined}
-                    onClick={() => void updateChatPreference(thread.conversation!, { muted: !thread.conversation!.muted })}
+                    onClick={() => void updateChatAlertPreference(thread.conversation!, { muted: !thread.conversation!.muted })}
                   >
                     <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{thread.conversation.muted ? "Muted" : "Mute"}</span>
