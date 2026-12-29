@@ -2416,16 +2416,42 @@ article[data-message-role] .messageActions .messageActionButton {
   background: color-mix(in srgb, var(--app-destructive, #ff3b30) 10%, transparent);
 }
 .attachmentMenu {
-  width: min(392px, calc(100vw - 28px));
-  min-width: 280px;
-  padding: 14px;
-  border-radius: 18px;
+  width: min(232px, calc(100vw - 24px));
+  min-width: 216px;
+  padding: 8px;
+  border-radius: 12px;
   border: 1px solid var(--chat-line);
   background: var(--chat-surface);
   color: var(--chat-text);
-  box-shadow: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
 }
-.attachmentMenu [role="menuitem"] { min-height: var(--messages-control-size); gap: 8px; }
+:global(.dark) .attachmentMenu {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+.attachmentMenu [role="menuitem"] {
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 8px;
+  gap: 14px;
+}
+.attachmentMenuRow {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  font-size: var(--one-type-body-size);
+  font-weight: 450;
+  color: var(--chat-text);
+}
+.attachmentMenuRow:hover,
+.attachmentMenuRow:focus-visible {
+  background: var(--chat-surface-2);
+}
+.attachmentMenuIcon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
 .attachmentSectionHeader {
   display: flex;
   align-items: center;
